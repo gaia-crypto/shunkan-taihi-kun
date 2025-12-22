@@ -45,3 +45,51 @@ impl EventMapper for DefaultEventMapper {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::application::watch::{FileEvent, FileEventKind, WatchTarget, WatchTargetKind};
+    use std::path::PathBuf;
+
+    #[test]
+    fn maps_directory_event_to_relative_path() {
+        let mapper = DefaultEventMapper::new();
+        let target = WatchTarget {
+            path: PathBuf::from("/root"),
+            kind: WatchTargetKind::Directory,
+        };
+
+        let event = FileEvent {
+            kind: FileEventKind::Modified,
+            path: PathBuf::from("/root/sub/file.txt"),
+        };
+
+        let mapped = mapper.map(&target, event).expect("should map");
+        assert_eq!(mapped.src_path, PathBuf::from("/root/sub/file.txt"));
+        assert_eq!(mapped.relative_path, PathBuf::from("sub/file.txt"));
+    }
+
+    #[test]
+    fn maps_file_event_only_when_path_matches() {
+        let mapper = DefaultEventMapper::new();
+        let target = WatchTarget {
+            path: PathBuf::from("/root/file.txt"),
+            kind: WatchTargetKind::File,
+        };
+
+        let event = FileEvent {
+            kind: FileEventKind::Modified,
+            path: PathBuf::from("/root/file.txt"),
+        };
+        let mapped = mapper.map(&target, event).expect("should map");
+        assert_eq!(mapped.src_path, PathBuf::from("/root/file.txt"));
+        assert_eq!(mapped.relative_path, PathBuf::from("file.txt"));
+
+        let event = FileEvent {
+            kind: FileEventKind::Modified,
+            path: PathBuf::from("/root/other.txt"),
+        };
+        assert!(mapper.map(&target, event).is_none());
+    }
+}
