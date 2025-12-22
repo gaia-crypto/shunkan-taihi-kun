@@ -1,18 +1,44 @@
 use std::path::PathBuf;
 
 use crate::{
-    application::watch::{AppError, DefaultBackupService, FileStore, WatchTarget, WatchUseCase},
+    application::watch::{
+        AppError, DefaultBackupService, FileStore, WatchDependencies, WatchTarget, WatchUseCase,
+    },
     infrastructure::{NotifyFileWatcher, StdFileStore},
 };
 
+struct StkWatchDependencies {
+    watcher: NotifyFileWatcher,
+    store: StdFileStore,
+    backup: DefaultBackupService,
+}
+
+impl WatchDependencies for StkWatchDependencies {
+    type Watcher = NotifyFileWatcher;
+    type Store = StdFileStore;
+    type Backup = DefaultBackupService;
+
+    fn watcher_mut(&mut self) -> &mut Self::Watcher {
+        &mut self.watcher
+    }
+
+    fn store(&self) -> &Self::Store {
+        &self.store
+    }
+
+    fn backup(&self) -> &Self::Backup {
+        &self.backup
+    }
+}
+
 pub fn run(target: PathBuf, output: Option<PathBuf>) -> Result<(), AppError> {
-    let file_store = Box::new(StdFileStore::new());
+    let store = StdFileStore::new();
 
     let target_input = target;
-    let target = file_store
+    let target = store
         .canonicalize(&target_input)
         .map_err(|_| AppError::WatchTargetMustExist(target_input.clone()))?;
-    let target = WatchTarget::from_existing_path(target, &*file_store)?;
+    let target = WatchTarget::from_existing_path(target, &store)?;
 
     let output_dir = match output {
         Some(dir) => dir,
@@ -22,11 +48,12 @@ pub fn run(target: PathBuf, output: Option<PathBuf>) -> Result<(), AppError> {
         }
     };
 
-    let mut use_case = WatchUseCase::new(
-        Box::new(NotifyFileWatcher::new()),
-        file_store,
-        Box::new(DefaultBackupService::new()),
-    );
+    let deps = StkWatchDependencies {
+        watcher: NotifyFileWatcher::new(),
+        store,
+        backup: DefaultBackupService::new(),
+    };
+    let mut use_case = WatchUseCase::new(deps);
 
     eprintln!(
         "watching: {} -> {}",

@@ -1,24 +1,23 @@
 use std::path::{Path, PathBuf};
 
-use super::{AppError, BackupService, FileStore, FileWatcher, WatchTarget, WatchTargetKind};
+use super::{
+    AppError, BackupService, FileStore, FileWatcher, WatchDependencies, WatchTarget,
+    WatchTargetKind,
+};
 
-pub struct WatchUseCase {
-    watcher: Box<dyn FileWatcher>,
-    file_store: Box<dyn FileStore>,
-    backup_service: Box<dyn BackupService>,
+pub struct WatchUseCase<D>
+where
+    D: WatchDependencies,
+{
+    deps: D,
 }
 
-impl WatchUseCase {
-    pub fn new(
-        watcher: Box<dyn FileWatcher>,
-        file_store: Box<dyn FileStore>,
-        backup_service: Box<dyn BackupService>,
-    ) -> Self {
-        Self {
-            watcher,
-            file_store,
-            backup_service,
-        }
+impl<D> WatchUseCase<D>
+where
+    D: WatchDependencies,
+{
+    pub fn new(deps: D) -> Self {
+        Self { deps }
     }
 
     pub fn run<F>(
@@ -30,10 +29,13 @@ impl WatchUseCase {
     where
         F: FnMut(&Path, &Path),
     {
-        self.file_store.create_dir_all(&output_dir)?;
-        let output_dir = self.file_store.canonicalize(&output_dir)?;
+        let output_dir = {
+            let store = self.deps.store();
+            store.create_dir_all(&output_dir)?;
+            store.canonicalize(&output_dir)?
+        };
 
-        let receiver = self.watcher.start(&target)?;
+        let receiver = self.deps.watcher_mut().start(&target)?;
 
         loop {
             let event = match receiver.recv() {
@@ -55,7 +57,7 @@ impl WatchUseCase {
                 }
             };
 
-            if !self.file_store.is_file(src_path) {
+            if !self.deps.store().is_file(src_path) {
                 continue;
             }
 
@@ -70,8 +72,8 @@ impl WatchUseCase {
                 },
             };
 
-            let dest_path = self.backup_service.backup_file(
-                &*self.file_store,
+            let dest_path = self.deps.backup().backup_file(
+                self.deps.store(),
                 &output_dir,
                 src_path,
                 &relative_path,
