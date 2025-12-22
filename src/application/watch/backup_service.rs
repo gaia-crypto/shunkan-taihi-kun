@@ -182,7 +182,7 @@ mod tests {
     fn backs_up_with_suffix_and_preserves_contents() {
         let tmp = TempDir::new("stk_backup_service");
         let store = StdFileStore::new();
-        let backup = FixedSuffixBackup::default();
+        let backup = FixedSuffixBackup;
 
         let src_path = tmp.path().join("a.txt");
         fs::write(&src_path, "hello").unwrap();
@@ -200,7 +200,7 @@ mod tests {
     fn avoids_overwrite_on_collision() {
         let tmp = TempDir::new("stk_backup_service_collision");
         let store = StdFileStore::new();
-        let backup = FixedSuffixBackup::default();
+        let backup = FixedSuffixBackup;
 
         let src_path = tmp.path().join("a.txt");
         fs::write(&src_path, "hello").unwrap();
