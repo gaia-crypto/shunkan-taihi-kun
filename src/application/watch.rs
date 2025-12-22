@@ -1,5 +1,8 @@
 pub mod app_error;
+pub mod backup_scheduler;
 pub mod backup_service;
+pub mod event_filter;
+pub mod event_mapper;
 pub mod file_event;
 pub mod file_store;
 pub mod file_watcher;
@@ -7,7 +10,10 @@ pub mod watch_target;
 pub mod watch_use_case;
 
 pub use app_error::AppError;
+pub use backup_scheduler::BackupScheduler;
 pub use backup_service::{BackupService, DefaultBackupService};
+pub use event_filter::{DefaultEventFilter, EventFilter};
+pub use event_mapper::{DefaultEventMapper, EventMapper, MappedEvent};
 pub use file_event::{FileEvent, FileEventKind};
 pub use file_store::FileStore;
 pub use file_watcher::FileWatcher;
