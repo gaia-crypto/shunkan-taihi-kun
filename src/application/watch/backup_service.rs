@@ -131,3 +131,93 @@ impl DefaultBackupService {
 }
 
 impl BackupService for DefaultBackupService {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::infrastructure::StdFileStore;
+    use std::{
+        fs,
+        path::{Path, PathBuf},
+        time::{SystemTime, UNIX_EPOCH},
+    };
+
+    struct TempDir {
+        path: PathBuf,
+    }
+
+    impl TempDir {
+        fn new(prefix: &str) -> Self {
+            let mut path = std::env::temp_dir();
+            let nanos = SystemTime::now()
+                .duration_since(UNIX_EPOCH)
+                .unwrap()
+                .as_nanos();
+            path.push(format!("{prefix}_{}_{}", std::process::id(), nanos));
+            fs::create_dir_all(&path).unwrap();
+            Self { path }
+        }
+
+        fn path(&self) -> &Path {
+            &self.path
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.path);
+        }
+    }
+
+    #[derive(Debug, Default)]
+    struct FixedSuffixBackup;
+
+    impl BackupService for FixedSuffixBackup {
+        fn timestamp_suffix(&self, _time: SystemTime) -> String {
+            "T".to_string()
+        }
+    }
+
+    #[test]
+    fn backs_up_with_suffix_and_preserves_contents() {
+        let tmp = TempDir::new("stk_backup_service");
+        let store = StdFileStore::new();
+        let backup = FixedSuffixBackup::default();
+
+        let src_path = tmp.path().join("a.txt");
+        fs::write(&src_path, "hello").unwrap();
+
+        let output_dir = tmp.path().join("out");
+        let dest = backup
+            .backup_file(&store, &output_dir, &src_path, Path::new("a.txt"))
+            .unwrap();
+
+        assert!(dest.ends_with("a_T.txt"));
+        assert_eq!(fs::read_to_string(dest).unwrap(), "hello");
+    }
+
+    #[test]
+    fn avoids_overwrite_on_collision() {
+        let tmp = TempDir::new("stk_backup_service_collision");
+        let store = StdFileStore::new();
+        let backup = FixedSuffixBackup::default();
+
+        let src_path = tmp.path().join("a.txt");
+        fs::write(&src_path, "hello").unwrap();
+
+        let output_dir = tmp.path().join("out");
+        fs::create_dir_all(&output_dir).unwrap();
+        fs::write(output_dir.join("a_T.txt"), "old").unwrap();
+
+        let dest = backup
+            .backup_file(&store, &output_dir, &src_path, Path::new("a.txt"))
+            .unwrap();
+
+        assert_ne!(dest, output_dir.join("a_T.txt"));
+        assert_eq!(
+            fs::read_to_string(output_dir.join("a_T.txt")).unwrap(),
+            "old"
+        );
+        assert_eq!(fs::read_to_string(dest).unwrap(), "hello");
+    }
+}

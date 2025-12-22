@@ -49,3 +49,48 @@ impl DefaultEventFilter {
 }
 
 impl EventFilter for DefaultEventFilter {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::path::Path;
+
+    #[test]
+    fn detects_temporary_files() {
+        let filter = DefaultEventFilter::new();
+
+        for name in [
+            ".DS_Store",
+            "4913",
+            "~$foo.docx",
+            ".#foo",
+            ".~lock.foo#",
+            ".goutputstream-ABC",
+            "foo~",
+            "#foo#",
+            "foo.swp",
+            "foo.tmp",
+            "foo.temp",
+            "foo.bak",
+            "foo.part",
+            "foo.crdownload",
+        ] {
+            assert!(
+                filter.is_temporary_relative_path(Path::new(name)),
+                "name={name}"
+            );
+        }
+    }
+
+    #[test]
+    fn allows_normal_files() {
+        let filter = DefaultEventFilter::new();
+
+        for name in ["foo.txt", "bar.json", "baz", "dir/file.md"] {
+            assert!(
+                !filter.is_temporary_relative_path(Path::new(name)),
+                "name={name}"
+            );
+        }
+    }
+}

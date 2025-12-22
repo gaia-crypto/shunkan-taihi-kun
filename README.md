@@ -1,5 +1,11 @@
 # 瞬間退避くん（`stk`）
 
+[![build](https://img.shields.io/github/actions/workflow/status/gaia-crypto/shunkan-taihi-kun/rust.yml?branch=main&label=build)](https://github.com/gaia-crypto/shunkan-taihi-kun/actions/workflows/rust.yml)
+[![coverage-ci](https://img.shields.io/github/actions/workflow/status/gaia-crypto/shunkan-taihi-kun/coverage.yml?branch=main&label=coverage-ci)](https://github.com/gaia-crypto/shunkan-taihi-kun/actions/workflows/coverage.yml)
+[![coverage](https://img.shields.io/codecov/c/github/gaia-crypto/shunkan-taihi-kun?label=coverage)](https://codecov.io/gh/gaia-crypto/shunkan-taihi-kun)
+[![license](https://img.shields.io/github/license/gaia-crypto/shunkan-taihi-kun)](LICENSE)
+[![release](https://img.shields.io/github/v/release/gaia-crypto/shunkan-taihi-kun?display_name=tag)](https://github.com/gaia-crypto/shunkan-taihi-kun/releases)
+
 指定したフォルダ/ファイルを監視し、更新を検知したら別フォルダへコピーして「退避」を積み上げていくCLIです。
 
 ## 特徴
