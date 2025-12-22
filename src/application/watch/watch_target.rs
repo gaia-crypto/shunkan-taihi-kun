@@ -15,7 +15,10 @@ pub struct WatchTarget {
 }
 
 impl WatchTarget {
-    pub fn from_existing_path(path: PathBuf, file_store: &dyn FileStore) -> Result<Self, AppError> {
+    pub fn from_existing_path<S: FileStore>(
+        path: PathBuf,
+        file_store: &S,
+    ) -> Result<Self, AppError> {
         if file_store.is_dir(&path) {
             return Ok(Self {
                 path,

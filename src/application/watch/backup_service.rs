@@ -8,9 +8,9 @@ use std::{
 use crate::application::watch::{AppError, FileStore};
 
 pub trait BackupService {
-    fn backup_file(
+    fn backup_file<S: FileStore>(
         &self,
-        file_store: &dyn FileStore,
+        file_store: &S,
         output_dir: &Path,
         src_path: &Path,
         relative_path: &Path,
@@ -34,9 +34,9 @@ pub trait BackupService {
         Ok(dest_path)
     }
 
-    fn copy_with_retry(
+    fn copy_with_retry<S: FileStore>(
         &self,
-        file_store: &dyn FileStore,
+        file_store: &S,
         from: &Path,
         to: &Path,
     ) -> Result<(), AppError> {
@@ -57,7 +57,7 @@ pub trait BackupService {
         Err(last_error.unwrap_or(AppError::CopyFailed))
     }
 
-    fn resolve_name_collision(&self, file_store: &dyn FileStore, mut path: PathBuf) -> PathBuf {
+    fn resolve_name_collision<S: FileStore>(&self, file_store: &S, mut path: PathBuf) -> PathBuf {
         if !file_store.exists(&path) {
             return path;
         }
