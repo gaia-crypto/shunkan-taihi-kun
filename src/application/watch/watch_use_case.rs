@@ -1,23 +1,30 @@
 use std::path::{Path, PathBuf};
 
-use super::{
-    AppError, BackupService, FileStore, FileWatcher, WatchDependencies, WatchTarget,
-    WatchTargetKind,
-};
+use super::{AppError, BackupService, FileStore, FileWatcher, WatchTarget, WatchTargetKind};
 
-pub struct WatchUseCase<D>
+pub struct WatchUseCase<W, S, B>
 where
-    D: WatchDependencies,
+    W: FileWatcher,
+    S: FileStore,
+    B: BackupService,
 {
-    deps: D,
+    watcher: W,
+    store: S,
+    backup: B,
 }
 
-impl<D> WatchUseCase<D>
+impl<W, S, B> WatchUseCase<W, S, B>
 where
-    D: WatchDependencies,
+    W: FileWatcher,
+    S: FileStore,
+    B: BackupService,
 {
-    pub fn new(deps: D) -> Self {
-        Self { deps }
+    pub fn new(watcher: W, store: S, backup: B) -> Self {
+        Self {
+            watcher,
+            store,
+            backup,
+        }
     }
 
     pub fn run<F>(
@@ -29,13 +36,10 @@ where
     where
         F: FnMut(&Path, &Path),
     {
-        let output_dir = {
-            let store = self.deps.store();
-            store.create_dir_all(&output_dir)?;
-            store.canonicalize(&output_dir)?
-        };
+        self.store.create_dir_all(&output_dir)?;
+        let output_dir = self.store.canonicalize(&output_dir)?;
 
-        let receiver = self.deps.watcher_mut().start(&target)?;
+        let receiver = self.watcher.start(&target)?;
 
         loop {
             let event = match receiver.recv() {
@@ -57,7 +61,7 @@ where
                 }
             };
 
-            if !self.deps.store().is_file(src_path) {
+            if !self.store.is_file(src_path) {
                 continue;
             }
 
@@ -72,12 +76,9 @@ where
                 },
             };
 
-            let dest_path = self.deps.backup().backup_file(
-                self.deps.store(),
-                &output_dir,
-                src_path,
-                &relative_path,
-            )?;
+            let dest_path =
+                self.backup
+                    .backup_file(&self.store, &output_dir, src_path, &relative_path)?;
             on_backup(src_path, &dest_path);
         }
     }

@@ -1,35 +1,9 @@
 use std::path::PathBuf;
 
 use crate::{
-    application::watch::{
-        AppError, DefaultBackupService, FileStore, WatchDependencies, WatchTarget, WatchUseCase,
-    },
+    application::watch::{AppError, DefaultBackupService, FileStore, WatchTarget, WatchUseCase},
     infrastructure::{NotifyFileWatcher, StdFileStore},
 };
-
-struct StkWatchDependencies {
-    watcher: NotifyFileWatcher,
-    store: StdFileStore,
-    backup: DefaultBackupService,
-}
-
-impl WatchDependencies for StkWatchDependencies {
-    type Watcher = NotifyFileWatcher;
-    type Store = StdFileStore;
-    type Backup = DefaultBackupService;
-
-    fn watcher_mut(&mut self) -> &mut Self::Watcher {
-        &mut self.watcher
-    }
-
-    fn store(&self) -> &Self::Store {
-        &self.store
-    }
-
-    fn backup(&self) -> &Self::Backup {
-        &self.backup
-    }
-}
 
 pub fn run(target: PathBuf, output: Option<PathBuf>) -> Result<(), AppError> {
     let store = StdFileStore::new();
@@ -48,12 +22,8 @@ pub fn run(target: PathBuf, output: Option<PathBuf>) -> Result<(), AppError> {
         }
     };
 
-    let deps = StkWatchDependencies {
-        watcher: NotifyFileWatcher::new(),
-        store,
-        backup: DefaultBackupService::new(),
-    };
-    let mut use_case = WatchUseCase::new(deps);
+    let mut use_case =
+        WatchUseCase::new(NotifyFileWatcher::new(), store, DefaultBackupService::new());
 
     eprintln!(
         "watching: {} -> {}",
